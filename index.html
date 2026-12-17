@@ -15,243 +15,80 @@
       width: 100vw;
       touch-action: none;
     }
-    canvas { display: block; }
+    
+    /* Top window bar */
+    #window-header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 38px;
+      background: rgba(10, 5, 12, 0.7);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      z-index: 20;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot.red { background: #ff5f56; }
+    .dot.yellow { background: #ffbd2e; }
+    .dot.green { background: #27c93f; }
+    .win-title {
+      flex: 1;
+      text-align: center;
+      font-size: 0.78rem;
+      color: rgba(255, 255, 255, 0.5);
+      letter-spacing: 0.05em;
+      margin-right: 36px;
+    }
+
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* HUD */
     #hud {
       position: fixed;
-      top: 24px;
-      left: 24px;
-      z-index: 10;
+      top: 54px;
+      left: 20px;
+      z-index: 15;
       pointer-events: none;
       user-select: none;
     }
     #count {
-      font-size: 2rem;
-      font-weight: 700;
+      font-size: 2.3rem;
+      font-weight: 800;
       letter-spacing: -0.02em;
       line-height: 1.1;
     }
     .sub {
-      font-size: 0.85rem;
+      font-size: 0.82rem;
       color: rgba(255, 255, 255, 0.65);
       margin-top: 2px;
     }
-    #hint {
+
+    /* Bottom text & code box */
+    #bottom-container {
       position: fixed;
       bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      font-size: 0.78rem;
-      color: rgba(255, 255, 255, 0.35);
+      left: 16px; right: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 15;
       pointer-events: none;
-      user-select: none;
-      white-space: nowrap;
     }
-  </style>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
+    #caption {
+      font-family: Georgia, serif;
+      font-size: 1.35rem;
+      text-align: center;
+      margin-bottom: 14px;
+      line-height: 1.3;
+      color: #fff;
     }
-  </script>
-</head>
-<body>
-  <div id="hud">
-    <div id="count">0</div>
-    <div class="sub">times "I love you"</div>
-    <div class="sub" id="langs">0 languages</div>
-  </div>
-  <div id="hint">Drag to rotate · Pinch / scroll to zoom</div>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    const PHRASES = [
-      "I love you", "मैं तुमसे प्यार करता हूँ", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "আমি তোমায় ভালোবাসি",
-      "હું તને પ્રેમ કરું છું", "मी तुझ्यावर प्रेम करतो", "நான் உன்னை காதலிக்கிறேன்", "నేను నిన్ను ప్రేమిస్తున్నాను",
-      "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "ମୁଁ ତୁମକୁ ଭଲ ପାଏ", "মই তোমাক ভাল পাওঁ",
-      "म तिमीलाई माया गर्छु", "මම ඔයාට ආදරෙයි", "अहं त्वां स्निह्यामि", "میں تم سے پیار کرتا ہوں",
-      "Je t'aime", "Ich liebe dich", "Ti amo", "Eu te amo", "Te iubesc", "T'estimo", "Te quiero",
-      "Te amo", "Deo t'amo", "Jau t'am", "Maite zaitut", "Ik hou van jou", "Ek het jou lief",
-      "Ik hâld fan dy", "איך האב דיך ליב", "Jag älskar dig", "Jeg elsker deg", "Jeg elsker dig",
-      "Ég elska þig", "Eg elski teg", "Minä rakastan sinua", "Ma armastan sind", "Szeretlek",
-      "Es tevi mīlu", "Aš tave myliu", "Kocham cię", "Miluji tě", "Ľúbim ťa", "Ljubim te",
-      "Volim te", "Волим те", "Я люблю тебя", "Я тебе кохаю", "Я цябе кахаю", "Të dua",
-      "Σ' αγαπώ", "Ես քեզ սիրում եմ", "მე შენ მიყვარხარ", "Tá grá agam duit", "Tha gaol agam ort",
-      "Rwy'n dy garu di", "Inħobbok", "Seni seviyorum", "Səni sevirəm", "Men seni sevaman",
-      "Мен сені сүйемін", "Мен сени сүйөм", "Men seni söýýärin", "أحبك", "אני אוהב אותך",
-      "دوستت دارم", "Ман туро дӯст медорам", "زه له تا سره مینه لرم", "Ez ji te hez dikim",
-      "我爱你", "我愛你", "愛してる", "사랑해", "Anh yêu em", "ฉันรักคุณ", "ຂ້ອຍຮັກເຈົ້າ",
-      "ខ្ញុំស្រឡាញ់អ្នក", "ချစ်တယ်", "Aku cinta kamu", "Saya cintakan awak", "Aku tresna sampeyan",
-      "Mahal kita", "Gihigugma ko ikaw", "Ay-ayatenka", "Tiako ianao", "Aloha au iā 'oe",
-      "Aroha ana au ki a koe", "Ou te alofa ia te oe", "Nakupenda", "Ndiyathanda", "Ngiyakuthanda",
-      "Ke a go rata", "Ndinokuda", "Mo nifẹ rẹ", "Ina son ka", "A hụrụ m gị n'anya",
-      "Waan ku jeclahay", "እወድሻለሁ", "Mi amas vin", "Mwen renmen ou", "Rohayhu", "Munakuyki",
-      "Обичам те", "Те сакам", "Би чамд хайртай", "ང་ཁྱོད་ལ་དགའ་པོ་ཡོད།", "Eg elskar deg",
-      "Ech hunn dech gär", "Ik hab di lieb", "Mo cheol thú", "Ch'inaj", "T'estime",
-      "Eu te amo muito", "Aš myliu tave", "S'agapo", "Seni sevirem", "Te voglio bene",
-      "Ti voglio bene", "Ich han di gern"
-    ];
-
-    const TOTAL = 22000;
-    const COLS = 8;
-    const ROWS = 16;
-
-    // 1. High-res text atlas
-    function createTextAtlas() {
-      const cellW = 256;
-      const cellH = 48;
-      const canvas = document.createElement('canvas');
-      canvas.width = COLS * cellW;
-      canvas.height = ROWS * cellH;
-      const ctx = canvas.getContext('2d');
-
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = '#ffffff';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = '600 22px system-ui, -apple-system, "Segoe UI", sans-serif';
-
-      for (let i = 0; i < PHRASES.length; i++) {
-        const col = i % COLS;
-        const row = Math.floor(i / COLS);
-        ctx.fillText(PHRASES[i], col * cellW + cellW / 2, row * cellH + cellH / 2, cellW - 14);
-      }
-
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.minFilter = THREE.LinearMipmapLinearFilter;
-      texture.magFilter = THREE.LinearFilter;
-      texture.anisotropy = 4;
-      return texture;
-    }
-
-    // 2. Scene, Camera, Renderer
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 150);
-
-    function fitCamera() {
-      const aspect = window.innerWidth / window.innerHeight;
-      const dist = aspect < 1 ? 10.2 / Math.max(aspect, 0.45) : 11.5;
-      camera.position.set(0, 3.6, Math.min(dist, 20));
-    }
-    fitCamera();
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x050206, 1);
-    document.body.appendChild(renderer.domElement);
-
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, -0.35, 0);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 1.6;
-    controls.maxDistance = 26;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.7;
-
-    // 3. Parametric Petal Surface
-    const PETAL_COUNT_MESHES = 34;
-    const GOLDEN_ANGLE = 2.399963229728653;
-
-    function getPetalPoint(pIdx, u, v, target) {
-      const t = pIdx / (PETAL_COUNT_MESHES - 1); // 0 = inner, 1 = outer
-      const angle = pIdx * GOLDEN_ANGLE;
-
-      // Petal dimensions grow as we move outward
-      const length = 1.45 + t * 2.25;
-      const maxWidth = 0.72 + t * 1.45;
-
-      // Fan / spoon-shaped petal width profile
-      const widthProfile = Math.sin(Math.pow(u, 0.68) * Math.PI * 0.94 + 0.08);
-      const localX = v * maxWidth * widthProfile;
-
-      // Opening tilt: inner petals stand upright, outer petals flare wide
-      const tilt = 0.22 + Math.pow(t, 0.82) * 1.15;
-
-      // Longitudinal curve + gentle outer tip recurve
-      const curveAngle = tilt * Math.pow(u, 0.75) + (t * 0.35) * Math.pow(u, 2.4);
-      const rBase = 0.08 + t * 0.62;
-      const yBase = 0.32 - t * 0.55;
-
-      // Cupping across petal width + subtle ruffled edge at top
-      const cup = (1.0 - v * v) * (0.28 + t * 0.14) * Math.sin(u * Math.PI);
-      const ruffle = Math.sin(v * Math.PI * 2.5 + pIdx * 1.9) * 0.075 * u * u;
-
-      const radial = rBase + u * length * Math.sin(curveAngle) - cup * 0.35;
-      const height = yBase + u * length * Math.cos(curveAngle) + ruffle;
-
-      // Rotate into world space around Y axis
-      const cosA = Math.cos(angle);
-      const sinA = Math.sin(angle);
-
-      const wx = radial * cosA - localX * sinA;
-      const wz = radial * sinA + localX * cosA;
-      const wy = height;
-
-      return target.set(wx, wy, wz);
-    }
-
-    // Build solid dark-plum backing meshes for all petals so front petals cleanly occlude back ones
-    const backingPositions = [];
-    const backingColors = [];
-    const backingIndices = [];
-    let vOffset = 0;
-
-    const pTmp = new THREE.Vector3();
-    const tmpColor = new THREE.Color();
-
-    for (let p = 0; p < PETAL_COUNT_MESHES; p++) {
-      const t = p / (PETAL_COUNT_MESHES - 1);
-      const segU = 10;
-      const segV = 10;
-
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        for (let iv = 0; iv <= segV; iv++) {
-          const v = (iv / segV) * 2 - 1;
-          getPetalPoint(p, u, v, pTmp);
-          backingPositions.push(pTmp.x, pTmp.y, pTmp.z);
-
-          // Deep wine/plum shading (darker inside, slightly lighter toward rim)
-          const light = 0.05 + u * 0.11 + t * 0.04;
-          tmpColor.setHSL(0.92, 0.58, light);
-          backingColors.push(tmpColor.r, tmpColor.g, tmpColor.b);
-        }
-      }
-
-      for (let iu = 0; iu < segU; iu++) {
-        for (let iv = 0; iv < segV; iv++) {
-          const a = vOffset + iu * (segV + 1) + iv;
-          const b = a + 1;
-          const c = a + (segV + 1);
-          const d = c + 1;
-          backingIndices.push(a, b, d, a, d, c);
-        }
-      }
-      vOffset += (segU + 1) * (segV + 1);
-    }
-
-    const backingGeo = new THREE.BufferGeometry();
-    backingGeo.setAttribute('position', new THREE.Float32BufferAttribute(backingPositions, 3));
-    backingGeo.setAttribute('color', new THREE.Float32BufferAttribute(backingColors, 3));
-    backingGeo.setIndex(backingIndices);
-
-    const backingMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0,
-      polygonOffset: true,
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 2
-    });
-    const backingMesh = new THREE.Mesh(backingGeo, backingMat);
-    scene.add(backingMesh);
-
-    // 4. Parametric Stem & Leaf helpers
-    function getStemPoint(u
+    
+    #terminal {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 8, 18, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(230, 

@@ -71,6 +71,9 @@
   <div id="hint">Drag to rotate · Pinch to zoom in &amp; read</div>
   <div id="err"></div>
 
+  <!-- Load Three.js first -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
   <script>
     function showErr(msg) {
       var box = document.getElementById('err');
@@ -78,21 +81,9 @@
       box.textContent = msg;
     }
     window.onerror = function (msg) { showErr('JS Error: ' + msg); };
-  </script>
 
-  <script
-    src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
-    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';s.onload=initRose;s.onerror=function(){showErr('Failed to load 3D engine. Check internet connection.');};document.head.appendChild(s);"
-    onload="initRose()">
-  </script>
-
-  <script>
     function initRose() {
       if (window._roseStarted) return;
-      if (typeof THREE === 'undefined') {
-        showErr('Three.js did not load.');
-        return;
-      }
       window._roseStarted = true;
 
       var clamp = function (v, min, max) { return Math.max(min, Math.min(max, v)); };
@@ -140,7 +131,7 @@
       fillLight.position.set(0, -5, 4);
       scene.add(fillLight);
 
-      // 3. High-Res Woven Text Texture
+      // 3. Woven Text Texture
       function createTypoTexture(theme) {
         var size = theme === 'petal' ? 1024 : 512;
         var canvas = document.createElement('canvas');
@@ -226,35 +217,4 @@
             var z = cupDepth - tipCurl + ruffle;
 
             positions.push(x, y, z);
-            uvs.push((v + 1) * 0.5, u);
-          }
-        }
-
-        for (var iu2 = 0; iu2 < segU; iu2++) {
-          for (var iv2 = 0; iv2 < segV; iv2++) {
-            var a = iu2 * (segV + 1) + iv2;
-            var b = a + 1;
-            var c = a + (segV + 1);
-            var d = c + 1;
-            indices.push(a, b, d, a, d, c);
-          }
-        }
-
-        var geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        geo.setIndex(indices);
-        geo.computeVertexNormals();
-        return geo;
-      }
-
-      // 5. Assemble 42-Petal Rose
-      var flowerGroup = new THREE.Group();
-      scene.add(flowerGroup);
-
-      var petalsData = [];
-      var rings = [
-        { count: 5,  radius: 0.14, y: 0.18, len: 1.55, wid: 1.25, cup: 0.42, curl: 0.22, openTilt: 0.26, budTilt: 0.06, ruffle: 0.05 },
-        { count: 7,  radius: 0.28, y: 0.10, len: 1.85, wid: 1.65, cup: 0.46, curl: 0.34, openTilt: 0.46, budTilt: 0.12, ruffle: 0.07 },
-        { count: 9,  radius: 0.45, y: 0.00, len: 2.15, wid: 2.05, cup: 0.48, curl: 0.48, openTilt: 0.72, budTilt: 0.18, ruffle: 0.09 },
-        { count: 10, radius: 0.64, y: -0.10, len: 2.40, wid: 2.38, cup: 0.44, curl:
+            uvs.

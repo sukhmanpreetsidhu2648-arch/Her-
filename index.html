@@ -7,7 +7,7 @@
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #060308;
+      background: #050206;
       color: #fff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
@@ -41,7 +41,7 @@
       left: 50%;
       transform: translateX(-50%);
       font-size: 0.78rem;
-      color: rgba(255, 255, 255, 0.38);
+      color: rgba(255, 255, 255, 0.35);
       pointer-events: none;
       user-select: none;
       white-space: nowrap;
@@ -71,7 +71,6 @@
   <div id="hint">Drag to rotate · Pinch to zoom in &amp; read</div>
   <div id="err"></div>
 
-  <!-- Load Three.js first -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 
   <script>
@@ -89,6 +88,9 @@
       var clamp = function (v, min, max) { return Math.max(min, Math.min(max, v)); };
       var lerp = function (a, b, t) { return a + (b - a) * t; };
       var easeOutCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
+      var easeInOutCubic = function (t) {
+        return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      };
 
       var PHRASES = [
         "meri jaann", "meri kmlo", "meri harry potter", "meri sohni",
@@ -105,75 +107,113 @@
 
       // 1. Scene, Camera, Renderer
       var scene = new THREE.Scene();
-      var camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+      var camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
 
       var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-      renderer.setClearColor(0x060308, 1);
+      renderer.setClearColor(0x050206, 1);
       renderer.outputEncoding = THREE.sRGBEncoding;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.15;
+      renderer.toneMappingExposure = 1.18;
       document.body.appendChild(renderer.domElement);
 
-      // 2. Lighting
-      scene.add(new THREE.AmbientLight(0xffd6e8, 0.85));
+      // 2. Lighting (soft directional + rim for velvety petal depth)
+      scene.add(new THREE.AmbientLight(0xffd6ea, 0.95));
 
-      var keyLight = new THREE.DirectionalLight(0xfff0f7, 1.65);
-      keyLight.position.set(4, 9, 6);
+      var keyLight = new THREE.DirectionalLight(0xfff2f8, 1.55);
+      keyLight.position.set(3, 10, 6);
       scene.add(keyLight);
 
-      var rimLight = new THREE.DirectionalLight(0xff7eb6, 1.15);
-      rimLight.position.set(-6, 5, -6);
+      var rimLight = new THREE.DirectionalLight(0xff80be, 1.05);
+      rimLight.position.set(-5, 6, -6);
       scene.add(rimLight);
 
-      var fillLight = new THREE.DirectionalLight(0xb84b82, 0.65);
-      fillLight.position.set(0, -5, 4);
-      scene.add(fillLight);
+      var underLight = new THREE.DirectionalLight(0x8c2d5c, 0.55);
+      underLight.position.set(0, -6, 3);
+      scene.add(underLight);
 
-      // 3. Woven Text Texture
-      function createTypoTexture(theme) {
+      // 3. Dark Velvety Petal Texture with Dense Luminous Typography (matches reel close-up)
+      function createTypoTexture(theme, seedOffset) {
         var size = theme === 'petal' ? 1024 : 512;
         var canvas = document.createElement('canvas');
         canvas.width = size;
         canvas.height = size;
         var ctx = canvas.getContext('2d');
 
+        // Deep dark base so the bright pink/green text itself builds the flower
         var grad = ctx.createLinearGradient(0, size, 0, 0);
         if (theme === 'petal') {
-          grad.addColorStop(0.0, '#2a0819');
-          grad.addColorStop(0.32, '#691944');
-          grad.addColorStop(0.72, '#a93b75');
-          grad.addColorStop(1.0, '#df74ae');
+          grad.addColorStop(0.0, '#0d0208');
+          grad.addColorStop(0.35, '#1c0511');
+          grad.addColorStop(0.75, '#2b091a');
+          grad.addColorStop(1.0, '#3a0e24');
         } else {
-          grad.addColorStop(0.0, '#0d2614');
-          grad.addColorStop(0.5, '#1d522c');
-          grad.addColorStop(1.0, '#3a844f');
+          grad.addColorStop(0.0, '#041208');
+          grad.addColorStop(0.5, '#0b2614');
+          grad.addColorStop(1.0, '#133b20');
         }
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, size, size);
 
-        var fontSize = theme === 'petal' ? 19 : 14;
-        var rowHeight = theme === 'petal' ? 25 : 20;
+        // Subtle radial petal creases for realistic velvety shading
+        if (theme === 'petal') {
+          for (var v = 0; v < 22; v++) {
+            var vx = (v / 21) * size;
+            ctx.strokeStyle = v % 2 === 0 ? 'rgba(0,0,0,0.28)' : 'rgba(255,150,205,0.06)';
+            ctx.lineWidth = 10;
+            ctx.beginPath();
+            ctx.moveTo(size * 0.5 + (vx - size * 0.5) * 0.25, size);
+            ctx.quadraticCurveTo(vx, size * 0.45, vx, 0);
+            ctx.stroke();
+          }
+        }
+
+        // Dense, crisp rows of phrases
+        var fontSize = theme === 'petal' ? 16 : 13;
+        var rowHeight = theme === 'petal' ? 18 : 16;
         ctx.font = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
         ctx.textBaseline = 'middle';
 
-        var phraseIdx = 0;
+        var phraseIdx = seedOffset || 0;
         var rows = Math.ceil(size / rowHeight);
 
         for (var r = 0; r < rows; r++) {
           var y = r * rowHeight + rowHeight * 0.5;
-          var x = -((r * 83) % 160);
-          while (x < size + 20) {
+          var tipFactor = 1 - y / size; // 0 = base, 1 = outer rim
+          var x = -((r * 97 + (seedOffset || 0) * 41) % 180);
+
+          while (x < size + 24) {
             var text = PHRASES[phraseIdx % PHRASES.length];
             phraseIdx++;
-            var tipBoost = 1 - y / size;
-            ctx.fillStyle = theme === 'petal'
-              ? 'rgba(255,' + Math.floor(210 + tipBoost * 38) + ',' + Math.floor(232 + tipBoost * 20) + ',0.9)'
-              : 'rgba(195,255,210,0.85)';
+
+            var jitter = ((phraseIdx * 17) % 24) - 12;
+            if (theme === 'petal') {
+              // Dusty rose gradient: muted deep rose inside -> luminous soft pink at outer rim
+              var cr = clamp(Math.floor(155 + tipFactor * 92 + jitter), 120, 255);
+              var cg = clamp(Math.floor(52 + tipFactor * 118 + jitter * 0.6), 40, 200);
+              var cb = clamp(Math.floor(108 + tipFactor * 102 + jitter * 0.7), 80, 230);
+              var alpha = 0.62 + tipFactor * 0.36;
+              ctx.fillStyle = 'rgba(' + cr + ',' + cg + ',' + cb + ',' + alpha.toFixed(2) + ')';
+            } else {
+              var gr = clamp(Math.floor(75 + tipFactor * 60), 60, 150);
+              var gg = clamp(Math.floor(165 + tipFactor * 75 + jitter), 130, 245);
+              var gb = clamp(Math.floor(100 + tipFactor * 55), 80, 175);
+              ctx.fillStyle = 'rgba(' + gr + ',' + gg + ',' + gb + ',0.88)';
+            }
+
             ctx.fillText(text, x, y);
-            x += ctx.measureText(text).width + 16;
+            x += ctx.measureText(text).width + 11;
           }
+        }
+
+        // Subtle luminous rim highlight along the very top edge of each petal
+        if (theme === 'petal') {
+          var rimGrad = ctx.createLinearGradient(0, 0, 0, 65);
+          rimGrad.addColorStop(0.0, 'rgba(255, 195, 228, 0.28)');
+          rimGrad.addColorStop(1.0, 'rgba(255, 195, 228, 0.0)');
+          ctx.fillStyle = rimGrad;
+          ctx.fillRect(0, 0, size, 65);
         }
 
         var texture = new THREE.CanvasTexture(canvas);
@@ -182,39 +222,66 @@
         return texture;
       }
 
-      var petalMat = new THREE.MeshStandardMaterial({
-        map: createTypoTexture('petal'),
-        roughness: 0.72,
-        metalness: 0.04,
-        side: THREE.DoubleSide
-      });
+      var petalMats = [
+        new THREE.MeshStandardMaterial({
+          map: createTypoTexture('petal', 0),
+          roughness: 0.82,
+          metalness: 0.02,
+          emissive: new THREE.Color(0x1a0410),
+          emissiveIntensity: 0.35,
+          side: THREE.DoubleSide
+        }),
+        new THREE.MeshStandardMaterial({
+          map: createTypoTexture('petal', 13),
+          roughness: 0.82,
+          metalness: 0.02,
+          emissive: new THREE.Color(0x1a0410),
+          emissiveIntensity: 0.35,
+          side: THREE.DoubleSide
+        })
+      ];
 
       var greenMat = new THREE.MeshStandardMaterial({
-        map: createTypoTexture('green'),
-        roughness: 0.78,
-        metalness: 0.03,
+        map: createTypoTexture('green', 7),
+        roughness: 0.8,
+        metalness: 0.02,
+        emissive: new THREE.Color(0x061a0c),
+        emissiveIntensity: 0.3,
         side: THREE.DoubleSide
       });
 
-      // 4. Sculpted Curved Rose Petal Geometry
+      // 4. Broad, Rounded, Ruffled Carnation/Rose Petal Geometry (NO pointy spikes!)
       function createPetalGeometry(opts) {
-        var segU = 18, segV = 14;
+        var segU = 18, segV = 20;
         var positions = [], uvs = [], indices = [];
 
         for (var iu = 0; iu <= segU; iu++) {
-          var u = iu / segU;
-          var widthProfile = Math.pow(Math.sin(Math.pow(u, 0.56) * Math.PI * 0.96 + 0.04), 0.72);
-          var halfW = opts.width * 0.5 * widthProfile;
+          var u = iu / segU; // 0 = base, 1 = outer rim
+
+          // Fan-shaped width: narrow at base, broad and full near the top edge
+          var fanProfile = 0.22 + 0.78 * Math.pow(Math.sin(u * Math.PI * 0.62), 0.72);
+          var halfW = opts.width * 0.5 * fanProfile;
 
           for (var iv = 0; iv <= segV; iv++) {
-            var v = (iv / segV) * 2 - 1;
-            var ruffle = Math.sin(v * Math.PI * opts.ruffleFreq + opts.seed) * opts.ruffleAmp * u * u;
+            var v = (iv / segV) * 2 - 1; // -1 to 1 across petal width
+
+            // Softly rounded top arc so corners curve naturally instead of being flat or pointy
+            var topArc = 0.82 + 0.18 * Math.cos(v * Math.PI * 0.5);
+
+            // Delicate carnation-like fringed/scalloped top edge
+            var serration = (
+              Math.sin(v * 24.0 + opts.seed) * 0.022 +
+              Math.sin(v * 9.0 + opts.seed * 1.7) * 0.036
+            ) * Math.pow(u, 2.6);
+
             var x = v * halfW;
-            var tipNotch = (1 - Math.abs(v)) * 0.06 * Math.pow(u, 4);
-            var y = u * opts.length - tipNotch + ruffle * 0.45;
-            var cupDepth = (1 - v * v) * opts.cup * Math.sin(u * Math.PI * 0.92);
-            var tipCurl = Math.pow(Math.max(0, u - 0.35) / 0.65, 2.2) * opts.curl;
-            var z = cupDepth - tipCurl + ruffle;
+            var y = u * opts.length * topArc + serration;
+
+            // Natural 3D cupping + organic pleated ruffles + gentle outward tip curl
+            var cup = (1 - v * v) * opts.cup * Math.sin(u * Math.PI * 0.88);
+            var pleats = Math.sin(v * Math.PI * opts.pleatFreq + opts.seed) * opts.pleatAmp * Math.pow(u, 1.35);
+            var tipCurl = Math.pow(Math.max(0, u - 0.52) / 0.48, 2.0) * opts.curl;
+            var z = cup + tipCurl + pleats;
 
             positions.push(x, y, z);
             uvs.push((v + 1) * 0.5, u);
@@ -239,89 +306,81 @@
         return geo;
       }
 
-      // 5. Assemble 42-Petal Rose
+      // 5. Golden-Angle Spiral Rosette (58 lush overlapping petals)
       var flowerGroup = new THREE.Group();
       scene.add(flowerGroup);
 
+      var PETAL_COUNT = 58;
+      var GOLDEN_ANGLE = 2.399963229728653;
       var petalsData = [];
-      var rings = [
-        { count: 5,  radius: 0.14, y: 0.18, len: 1.55, wid: 1.25, cup: 0.42, curl: 0.22, openTilt: 0.26, budTilt: 0.06, ruffle: 0.05 },
-        { count: 7,  radius: 0.28, y: 0.10, len: 1.85, wid: 1.65, cup: 0.46, curl: 0.34, openTilt: 0.46, budTilt: 0.12, ruffle: 0.07 },
-        { count: 9,  radius: 0.45, y: 0.00, len: 2.15, wid: 2.05, cup: 0.48, curl: 0.48, openTilt: 0.72, budTilt: 0.18, ruffle: 0.09 },
-        { count: 10, radius: 0.64, y: -0.10, len: 2.40, wid: 2.38, cup: 0.44, curl: 0.62, openTilt: 0.98, budTilt: 0.25, ruffle: 0.11 },
-        { count: 11, radius: 0.80, y: -0.22, len: 2.55, wid: 2.55, cup: 0.38, curl: 0.75, openTilt: 1.22, budTilt: 0.32, ruffle: 0.13 }
-      ];
 
-      var petalIndex = 0;
-      for (var rIdx = 0; rIdx < rings.length; rIdx++) {
-        var ring = rings[rIdx];
-        var phaseOffset = rIdx * 0.68;
-        for (var i = 0; i < ring.count; i++) {
-          var angle = (i / ring.count) * Math.PI * 2 + phaseOffset + (Math.random() - 0.5) * 0.14;
-          var geo = createPetalGeometry({
-            length: ring.len * (0.94 + Math.random() * 0.12),
-            width: ring.wid * (0.93 + Math.random() * 0.14),
-            cup: ring.cup,
-            curl: ring.curl,
-            ruffleAmp: ring.ruffle,
-            ruffleFreq: 2.0 + (petalIndex % 3) * 0.5,
-            seed: petalIndex * 1.7
-          });
+      for (var i = 0; i < PETAL_COUNT; i++) {
+        var t = i / (PETAL_COUNT - 1); // 0 = innermost core, 1 = outermost petal
+        var angle = i * GOLDEN_ANGLE;
 
-          var mesh = new THREE.Mesh(geo, petalMat);
-          var yawHolder = new THREE.Group();
-          yawHolder.rotation.y = angle;
+        var length = 1.18 + Math.pow(t, 0.72) * 1.48;
+        var width = 0.88 + Math.pow(t, 0.68) * 1.92;
+        var cup = 0.38 - t * 0.14;
+        var curl = 0.06 + t * 0.34;
+        var pleatAmp = 0.045 + t * 0.095;
+        var pleatFreq = 2.0 + (i % 3) * 0.75;
 
-          var tiltPivot = new THREE.Group();
-          tiltPivot.position.set(0, ring.y, ring.radius);
-          tiltPivot.rotation.x = ring.budTilt;
-          tiltPivot.add(mesh);
-
-          yawHolder.add(tiltPivot);
-          flowerGroup.add(yawHolder);
-
-          petalsData.push({
-            pivot: tiltPivot,
-            budTilt: ring.budTilt,
-            openTilt: ring.openTilt + (Math.random() - 0.5) * 0.08,
-            delay: rIdx * 0.08 + (i / ring.count) * 0.05
-          });
-          petalIndex++;
-        }
-      }
-
-      // 6. Green Calyx
-      for (var s = 0; s < 5; s++) {
-        var sepalGeo = createPetalGeometry({
-          length: 1.15, width: 0.45, cup: 0.14, curl: 0.35, ruffleAmp: 0.02, ruffleFreq: 1.5, seed: s
+        var geo = createPetalGeometry({
+          length: length,
+          width: width,
+          cup: cup,
+          curl: curl,
+          pleatAmp: pleatAmp,
+          pleatFreq: pleatFreq,
+          seed: i * 1.91
         });
-        var sepal = new THREE.Mesh(sepalGeo, greenMat);
-        var holder = new THREE.Group();
-        holder.rotation.y = (s / 5) * Math.PI * 2 + 0.3;
-        sepal.position.set(0, -0.32, 0.22);
-        sepal.rotation.x = 1.65;
-        holder.add(sepal);
-        flowerGroup.add(holder);
+
+        var mesh = new THREE.Mesh(geo, petalMats[i % petalMats.length]);
+
+        var yawHolder = new THREE.Group();
+        yawHolder.rotation.y = angle;
+
+        var tiltPivot = new THREE.Group();
+        var radius = 0.06 + Math.pow(t, 0.85) * 0.66;
+        var yPos = 0.22 - t * 0.42;
+        tiltPivot.position.set(0, yPos, radius);
+
+        var budTilt = 0.06 + t * 0.22;
+        var openTilt = 0.14 + Math.pow(t, 0.82) * 1.16;
+        tiltPivot.rotation.x = budTilt;
+        tiltPivot.add(mesh);
+
+        yawHolder.add(tiltPivot);
+        flowerGroup.add(yawHolder);
+
+        petalsData.push({
+          pivot: tiltPivot,
+          budTilt: budTilt,
+          openTilt: openTilt,
+          delay: t * 0.22
+        });
       }
 
-      // 7. Curved Green Stem
+      // 6. Slender Curved Green Stem
       var stemCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, -0.25, 0),
-        new THREE.Vector3(0.10, -1.45, 0.04),
-        new THREE.Vector3(-0.08, -2.75, -0.04),
-        new THREE.Vector3(0.05, -4.15, 0.02)
+        new THREE.Vector3(0, -0.22, 0),
+        new THREE.Vector3(0.06, -1.45, 0.03),
+        new THREE.Vector3(-0.05, -2.75, -0.02),
+        new THREE.Vector3(0.02, -4.05, 0.0)
       ]);
-      flowerGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 28, 0.105, 12, false), greenMat));
+      var stemMesh = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 26, 0.095, 12, false), greenMat);
+      flowerGroup.add(stemMesh);
 
-      // 8. Two Pointed Leaves
+      // 7. Two Graceful Pointed Leaves
       function createLeafMesh(length, width) {
         var segU = 16, segV = 10, pos = [], uvs = [], idx = [];
         for (var iu = 0; iu <= segU; iu++) {
           var u = iu / segU;
-          var w = Math.sin(Math.pow(u, 0.72) * Math.PI) * width * 0.5;
+          var w = Math.sin(Math.pow(u, 0.68) * Math.PI) * width * 0.5;
           for (var iv = 0; iv <= segV; iv++) {
             var v = (iv / segV) * 2 - 1;
-            pos.push(v * w, u * length, Math.sin(u * Math.PI * 0.85) * 0.25 - Math.abs(v) * 0.12 * Math.sin(u * Math.PI));
+            var arch = Math.sin(u * Math.PI * 0.8) * 0.22 - Math.abs(v) * 0.1 * Math.sin(u * Math.PI);
+            pos.push(v * w, u * length, arch);
             uvs.push((v + 1) * 0.5, u);
           }
         }
@@ -342,24 +401,90 @@
         return new THREE.Mesh(geo, greenMat);
       }
 
-      var leaf1 = createLeafMesh(1.95, 0.95);
-      leaf1.position.set(0.06, -1.65, 0.04);
-      leaf1.rotation.set(0.35, 0.25, -1.15);
+      var leaf1 = createLeafMesh(1.85, 0.82);
+      leaf1.position.set(0.04, -1.85, 0.02);
+      leaf1.rotation.set(0.25, 0.2, -0.95);
       flowerGroup.add(leaf1);
 
-      var leaf2 = createLeafMesh(1.70, 0.84);
-      leaf2.position.set(-0.04, -2.35, -0.02);
-      leaf2.rotation.set(-0.25, -0.4, 1.22);
+      var leaf2 = createLeafMesh(1.65, 0.74);
+      leaf2.position.set(-0.02, -2.5, -0.02);
+      leaf2.rotation.set(-0.2, -0.35, 1.02);
       flowerGroup.add(leaf2);
 
+      // 8. Fly-In Intro Text Swarm (matches 00:01 - 00:03 in the reel)
+      var swarmGroup = new THREE.Group();
+      scene.add(swarmGroup);
+
+      function createSwarmAtlas() {
+        var cols = 4, rows = 9, cw = 256, ch = 44;
+        var c = document.createElement('canvas');
+        c.width = cols * cw;
+        c.height = rows * ch;
+        var ctx = c.getContext('2d');
+        ctx.font = '600 22px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        for (var k = 0; k < Math.min(PHRASES.length, cols * rows); k++) {
+          var col = k % cols;
+          var row = Math.floor(k / cols);
+          ctx.fillStyle = k % 7 === 0 ? '#6ee095' : '#f29bc8';
+          ctx.fillText(PHRASES[k], col * cw + cw / 2, row * ch + ch / 2, cw - 14);
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      var swarmTex = createSwarmAtlas();
+      var swarmItems = [];
+      var SWARM_COUNT = 150;
+
+      for (var s = 0; s < SWARM_COUNT; s++) {
+        var col = s % 4;
+        var row = Math.floor(s / 4) % 9;
+        var g = new THREE.PlaneGeometry(1.15, 0.2);
+        var uvAttr = g.attributes.uv;
+        for (var uvi = 0; uvi < uvAttr.count; uvi++) {
+          uvAttr.setXY(
+            uvi,
+            (col + uvAttr.getX(uvi)) / 4,
+            1 - (row + 1 - uvAttr.getY(uvi)) / 9
+          );
+        }
+        var mat = new THREE.MeshBasicMaterial({
+          map: swarmTex,
+          transparent: true,
+          opacity: 0.95,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        var m = new THREE.Mesh(g, mat);
+        var side = s % 2 === 0 ? 1 : -1;
+        var start = new THREE.Vector3(
+          side * (3.2 + Math.random() * 5.8),
+          (Math.random() - 0.42) * 5.2,
+          (Math.random() - 0.5) * 3.5
+        );
+        var end = new THREE.Vector3(
+          (Math.random() - 0.5) * 1.4,
+          (Math.random() - 0.3) * 1.8,
+          (Math.random() - 0.5) * 1.4
+        );
+        m.position.copy(start);
+        swarmGroup.add(m);
+        swarmItems.push({ mesh: m, mat: mat, start: start, end: end, delay: Math.random() * 0.35 });
+      }
+
       // 9. Touch & Mouse Orbit Controls
-      var target = new THREE.Vector3(0, -0.3, 0);
+      var target = new THREE.Vector3(0, 0.15, 0);
       var aspect = window.innerWidth / window.innerHeight;
       var theta = 0, curTheta = 0;
-      var phi = 1.12, curPhi = 1.12;
-      var radius = aspect < 1 ? 11.2 : 8.8;
+      var phi = 1.32, curPhi = 1.32; // starts side-view for bud, tilts up into rosette as it blooms
+      var radius = aspect < 1 ? 10.6 : 8.2;
       var curRadius = radius;
 
+      var userInteracted = false;
       var isDragging = false;
       var lastX = 0, lastY = 0;
       var lastPinchDist = 0;
@@ -368,13 +493,14 @@
 
       el.addEventListener('mousedown', function (e) {
         isDragging = true;
+        userInteracted = true;
         lastX = e.clientX;
         lastY = e.clientY;
       });
       window.addEventListener('mousemove', function (e) {
         if (!isDragging) return;
         theta -= (e.clientX - lastX) * 0.008;
-        phi = clamp(phi - (e.clientY - lastY) * 0.008, 0.22, 2.75);
+        phi = clamp(phi - (e.clientY - lastY) * 0.008, 0.2, 2.7);
         lastX = e.clientX;
         lastY = e.clientY;
       });
@@ -382,10 +508,12 @@
 
       el.addEventListener('wheel', function (e) {
         e.preventDefault();
-        radius = clamp(radius + e.deltaY * 0.006, 1.8, 19);
+        userInteracted = true;
+        radius = clamp(radius + e.deltaY * 0.006, 1.8, 18);
       }, { passive: false });
 
       el.addEventListener('touchstart', function (e) {
+        userInteracted = true;
         if (e.touches.length === 1) {
           isDragging = true;
           lastX = e.touches[0].clientX;
@@ -402,7 +530,7 @@
         e.preventDefault();
         if (e.touches.length === 1 && isDragging) {
           theta -= (e.touches[0].clientX - lastX) * 0.009;
-          phi = clamp(phi - (e.touches[0].clientY - lastY) * 0.009, 0.22, 2.75);
+          phi = clamp(phi - (e.touches[0].clientY - lastY) * 0.009, 0.2, 2.7);
           lastX = e.touches[0].clientX;
           lastY = e.touches[0].clientY;
         } else if (e.touches.length === 2) {
@@ -410,7 +538,7 @@
           var dy = e.touches[0].clientY - e.touches[1].clientY;
           var dist = Math.hypot(dx, dy);
           if (lastPinchDist > 0) {
-            radius = clamp(radius * (lastPinchDist / dist), 1.8, 19);
+            radius = clamp(radius * (lastPinchDist / dist), 1.8, 18);
           }
           lastPinchDist = dist;
         }
@@ -421,41 +549,63 @@
         lastPinchDist = 0;
       });
 
-      // 10. Animation Loop
+      // 10. Two-Stage Animation Loop: Fly-In -> Bloom
       var countEl = document.getElementById('count');
       var clock = new THREE.Clock();
-      var INTRO_DURATION = 3.5;
+      var ASSEMBLE_TIME = 2.3;
+      var BLOOM_TIME = 2.4;
       var TOTAL_COUNT = 22000;
 
       function animate() {
         requestAnimationFrame(animate);
         var elapsed = clock.getElapsedTime();
-        var progress = Math.min(elapsed / INTRO_DURATION, 1);
 
-        var scaleEase = easeOutCubic(Math.min(progress * 1.3, 1));
-        flowerGroup.scale.setScalar(0.3 + scaleEase * 0.7);
+        // Phase 1: Text flies in & bud materializes (0 -> 2.3s)
+        var assembleT = clamp(elapsed / ASSEMBLE_TIME, 0, 1);
+        var budScale = easeOutCubic(clamp((assembleT - 0.15) / 0.85, 0, 1));
+        flowerGroup.scale.setScalar(0.01 + budScale * 0.99);
 
+        if (elapsed < ASSEMBLE_TIME + 0.35) {
+          for (var s = 0; s < swarmItems.length; s++) {
+            var item = swarmItems[s];
+            var lt = clamp((assembleT - item.delay) / (1 - item.delay), 0, 1);
+            var e = easeOutCubic(lt);
+            item.mesh.position.lerpVectors(item.start, item.end, e);
+            item.mat.opacity = lt < 0.78 ? 0.95 : (1 - (lt - 0.78) / 0.22);
+          }
+        } else {
+          swarmGroup.visible = false;
+        }
+
+        // Phase 2: Bud blooms open into full rosette (2.1s -> 4.5s)
+        var bloomT = clamp((elapsed - (ASSEMBLE_TIME - 0.2)) / BLOOM_TIME, 0, 1);
         for (var p = 0; p < petalsData.length; p++) {
           var pd = petalsData[p];
-          var localT = clamp((progress - pd.delay) / (1 - pd.delay), 0, 1);
-          pd.pivot.rotation.x = lerp(pd.budTilt, pd.openTilt, easeOutCubic(localT));
+          var pt = clamp((bloomT - pd.delay) / (1 - pd.delay), 0, 1);
+          pd.pivot.rotation.x = lerp(pd.budTilt, pd.openTilt, easeInOutCubic(pt));
         }
 
-        if (!isDragging) theta += 0.004;
-        if (progress >= 1) {
-          flowerGroup.rotation.z = Math.sin(elapsed * 0.7) * 0.03;
+        // Smooth camera tilt upward into the blooming flower (unless user drags)
+        if (!userInteracted) {
+          phi = lerp(1.32, 0.82, easeInOutCubic(bloomT));
+        }
+        if (!isDragging) {
+          theta += 0.0045;
+        }
+        if (bloomT >= 1) {
+          flowerGroup.rotation.z = Math.sin(elapsed * 0.65) * 0.025;
         }
 
-        curTheta = lerp(curTheta, theta, 0.1);
-        curPhi = lerp(curPhi, phi, 0.1);
-        curRadius = lerp(curRadius, radius, 0.1);
+        curTheta = lerp(curTheta, theta, 0.09);
+        curPhi = lerp(curPhi, phi, 0.09);
+        curRadius = lerp(curRadius, radius, 0.09);
 
         camera.position.x = target.x + curRadius * Math.sin(curPhi) * Math.sin(curTheta);
         camera.position.y = target.y + curRadius * Math.cos(curPhi);
         camera.position.z = target.z + curRadius * Math.sin(curPhi) * Math.cos(curTheta);
         camera.lookAt(target);
 
-        countEl.textContent = Math.floor(Math.pow(progress, 0.8) * TOTAL_COUNT).toLocaleString();
+        countEl.textContent = Math.floor(Math.pow(assembleT, 0.75) * TOTAL_COUNT).toLocaleString();
         renderer.render(scene, camera);
       }
 
@@ -468,7 +618,6 @@
       });
     }
 
-    // Start immediately if Three.js loaded, otherwise fall back to jsDelivr
     if (typeof THREE !== 'undefined') {
       initRose();
     } else {

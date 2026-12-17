@@ -48,10 +48,10 @@
     }
     #err {
       position: fixed;
-      bottom: 50px;
+      bottom: 52px;
       left: 16px;
       right: 16px;
-      background: rgba(180, 20, 40, 0.9);
+      background: rgba(180, 20, 40, 0.92);
       color: #fff;
       padding: 10px 12px;
       border-radius: 8px;
@@ -61,15 +61,6 @@
       word-break: break-word;
     }
   </style>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
 </head>
 <body>
   <div id="hud">
@@ -80,297 +71,190 @@
   <div id="hint">Drag to rotate · Pinch to zoom in &amp; read</div>
   <div id="err"></div>
 
-  <script type="module">
-    const errBox = document.getElementById('err');
-    window.addEventListener('error', (e) => {
-      errBox.style.display = 'block';
-      errBox.textContent = 'Error: ' + e.message;
-    });
-
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    const PHRASES = [
-      "meri jaann", "meri kmlo", "meri harry potter", "meri sohni",
-      "meri chann", "meri heer", "meri life", "mi amor",
-      "meri komal", "komal sidhu", "meri darling", "meri wify",
-      "meri partner", "MERIII 🫶", "I love you", "I love you more",
-      "i miss you", "i miss your touch", "i miss your presence",
-      "i miss your heartbeat", "i miss your hands", "i wanna kiss you",
-      "meri duniya", "meri rooh", "meri khushi", "mera sukoon",
-      "i miss your voice", "i miss your smile", "i miss your hugs",
-      "always yours", "forever mine", "you are my home",
-      "my favorite person", "only you", "meri jaaneman", "mera pyaar"
-    ];
-
-    // 1. Scene, Camera, Renderer
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 100);
-
-    function fitCamera() {
-      const aspect = window.innerWidth / window.innerHeight;
-      const dist = aspect < 1 ? 8.6 / Math.max(aspect, 0.48) : 9.0;
-      camera.position.set(0, 3.0, Math.min(dist, 16));
+  <script>
+    function showErr(msg) {
+      var box = document.getElementById('err');
+      box.style.display = 'block';
+      box.textContent = msg;
     }
-    fitCamera();
+    window.onerror = function (msg) { showErr('JS Error: ' + msg); };
+  </script>
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setClearColor(0x060308, 1);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    document.body.appendChild(renderer.domElement);
+  <script
+    src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
+    onerror="this.onerror=null;var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';s.onload=initRose;s.onerror=function(){showErr('Failed to load 3D engine. Check internet connection.');};document.head.appendChild(s);"
+    onload="initRose()">
+  </script>
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, -0.25, 0);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.minDistance = 1.6;
-    controls.maxDistance = 20;
-    controls.autoRotate = true;
-    controls.autoRotateSpeed = 0.8;
-
-    // 2. Lighting
-    scene.add(new THREE.AmbientLight(0xffd6e8, 0.7));
-
-    const keyLight = new THREE.DirectionalLight(0xfff0f7, 1.9);
-    keyLight.position.set(4, 9, 6);
-    scene.add(keyLight);
-
-    const rimLight = new THREE.DirectionalLight(0xff7eb6, 1.25);
-    rimLight.position.set(-6, 5, -6);
-    scene.add(rimLight);
-
-    const fillLight = new THREE.DirectionalLight(0xb84b82, 0.7);
-    fillLight.position.set(0, -5, 4);
-    scene.add(fillLight);
-
-    // 3. Lightweight High-Res Text Texture Generator
-    function createTypoTexture(theme = 'petal') {
-      const size = theme === 'petal' ? 1024 : 512;
-      const canvas = document.createElement('canvas');
-      canvas.width = size;
-      canvas.height = size;
-      const ctx = canvas.getContext('2d');
-
-      const grad = ctx.createLinearGradient(0, size, 0, 0);
-      if (theme === 'petal') {
-        grad.addColorStop(0.0, '#2a0819');
-        grad.addColorStop(0.32, '#691944');
-        grad.addColorStop(0.72, '#a93b75');
-        grad.addColorStop(1.0, '#d86ca5');
-      } else {
-        grad.addColorStop(0.0, '#0d2614');
-        grad.addColorStop(0.5, '#1d522c');
-        grad.addColorStop(1.0, '#3a844f');
+  <script>
+    function initRose() {
+      if (window._roseStarted) return;
+      if (typeof THREE === 'undefined') {
+        showErr('Three.js did not load.');
+        return;
       }
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, size, size);
+      window._roseStarted = true;
 
-      const fontSize = theme === 'petal' ? 18 : 14;
-      const rowHeight = theme === 'petal' ? 24 : 20;
-      ctx.font = `600 ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-      ctx.textBaseline = 'middle';
+      var clamp = function (v, min, max) { return Math.max(min, Math.min(max, v)); };
+      var lerp = function (a, b, t) { return a + (b - a) * t; };
+      var easeOutCubic = function (t) { return 1 - Math.pow(1 - t, 3); };
 
-      let phraseIdx = 0;
-      const rows = Math.ceil(size / rowHeight);
+      var PHRASES = [
+        "meri jaann", "meri kmlo", "meri harry potter", "meri sohni",
+        "meri chann", "meri heer", "meri life", "mi amor",
+        "meri komal", "komal sidhu", "meri darling", "meri wify",
+        "meri partner", "MERIII 🫶", "I love you", "I love you more",
+        "i miss you", "i miss your touch", "i miss your presence",
+        "i miss your heartbeat", "i miss your hands", "i wanna kiss you",
+        "meri duniya", "meri rooh", "meri khushi", "mera sukoon",
+        "i miss your voice", "i miss your smile", "i miss your hugs",
+        "always yours", "forever mine", "you are my home",
+        "my favorite person", "only you", "meri jaaneman", "mera pyaar"
+      ];
 
-      for (let r = 0; r < rows; r++) {
-        const y = r * rowHeight + rowHeight * 0.5;
-        let x = -((r * 83) % 160);
+      // 1. Scene, Camera, Renderer
+      var scene = new THREE.Scene();
+      var camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
 
-        while (x < size + 20) {
-          const text = PHRASES[phraseIdx % PHRASES.length];
-          phraseIdx++;
-          const tipBoost = 1 - y / size;
-          ctx.fillStyle = theme === 'petal'
-            ? `rgba(255, ${Math.floor(210 + tipBoost * 38)}, ${Math.floor(232 + tipBoost * 20)}, 0.88)`
-            : 'rgba(190, 255, 205, 0.82)';
-          ctx.fillText(text, x, y);
-          x += ctx.measureText(text).width + 16;
+      var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setClearColor(0x060308, 1);
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      document.body.appendChild(renderer.domElement);
+
+      // 2. Lighting
+      scene.add(new THREE.AmbientLight(0xffd6e8, 0.85));
+
+      var keyLight = new THREE.DirectionalLight(0xfff0f7, 1.65);
+      keyLight.position.set(4, 9, 6);
+      scene.add(keyLight);
+
+      var rimLight = new THREE.DirectionalLight(0xff7eb6, 1.15);
+      rimLight.position.set(-6, 5, -6);
+      scene.add(rimLight);
+
+      var fillLight = new THREE.DirectionalLight(0xb84b82, 0.65);
+      fillLight.position.set(0, -5, 4);
+      scene.add(fillLight);
+
+      // 3. High-Res Woven Text Texture
+      function createTypoTexture(theme) {
+        var size = theme === 'petal' ? 1024 : 512;
+        var canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        var ctx = canvas.getContext('2d');
+
+        var grad = ctx.createLinearGradient(0, size, 0, 0);
+        if (theme === 'petal') {
+          grad.addColorStop(0.0, '#2a0819');
+          grad.addColorStop(0.32, '#691944');
+          grad.addColorStop(0.72, '#a93b75');
+          grad.addColorStop(1.0, '#df74ae');
+        } else {
+          grad.addColorStop(0.0, '#0d2614');
+          grad.addColorStop(0.5, '#1d522c');
+          grad.addColorStop(1.0, '#3a844f');
         }
-      }
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
 
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
-      texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
-    }
+        var fontSize = theme === 'petal' ? 19 : 14;
+        var rowHeight = theme === 'petal' ? 25 : 20;
+        ctx.font = '600 ' + fontSize + 'px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        ctx.textBaseline = 'middle';
 
-    const petalMat = new THREE.MeshStandardMaterial({
-      map: createTypoTexture('petal'),
-      roughness: 0.72,
-      metalness: 0.04,
-      side: THREE.DoubleSide
-    });
+        var phraseIdx = 0;
+        var rows = Math.ceil(size / rowHeight);
 
-    const greenMat = new THREE.MeshStandardMaterial({
-      map: createTypoTexture('green'),
-      roughness: 0.78,
-      metalness: 0.03,
-      side: THREE.DoubleSide
-    });
-
-    // 4. Sculpted Curved Rose Petal Geometry
-    function createPetalGeometry({ length, width, cup, curl, ruffleAmp, ruffleFreq, seed }) {
-      const segU = 18;
-      const segV = 14;
-      const positions = [];
-      const uvs = [];
-      const indices = [];
-
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        const widthProfile = Math.pow(Math.sin(Math.pow(u, 0.56) * Math.PI * 0.96 + 0.04), 0.72);
-        const halfW = width * 0.5 * widthProfile;
-
-        for (let iv = 0; iv <= segV; iv++) {
-          const v = (iv / segV) * 2 - 1;
-          const ruffle = Math.sin(v * Math.PI * ruffleFreq + seed) * ruffleAmp * u * u;
-          const x = v * halfW;
-          const tipNotch = (1 - Math.abs(v)) * 0.06 * Math.pow(u, 4);
-          const y = u * length - tipNotch + ruffle * 0.45;
-          const cupDepth = (1 - v * v) * cup * Math.sin(u * Math.PI * 0.92);
-          const tipCurl = Math.pow(Math.max(0, u - 0.35) / 0.65, 2.2) * curl;
-          const z = cupDepth - tipCurl + ruffle;
-
-          positions.push(x, y, z);
-          uvs.push((v + 1) * 0.5, u);
+        for (var r = 0; r < rows; r++) {
+          var y = r * rowHeight + rowHeight * 0.5;
+          var x = -((r * 83) % 160);
+          while (x < size + 20) {
+            var text = PHRASES[phraseIdx % PHRASES.length];
+            phraseIdx++;
+            var tipBoost = 1 - y / size;
+            ctx.fillStyle = theme === 'petal'
+              ? 'rgba(255,' + Math.floor(210 + tipBoost * 38) + ',' + Math.floor(232 + tipBoost * 20) + ',0.9)'
+              : 'rgba(195,255,210,0.85)';
+            ctx.fillText(text, x, y);
+            x += ctx.measureText(text).width + 16;
+          }
         }
+
+        var texture = new THREE.CanvasTexture(canvas);
+        texture.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        texture.encoding = THREE.sRGBEncoding;
+        return texture;
       }
 
-      for (let iu = 0; iu < segU; iu++) {
-        for (let iv = 0; iv < segV; iv++) {
-          const a = iu * (segV + 1) + iv;
-          const b = a + 1;
-          const c = a + (segV + 1);
-          const d = c + 1;
-          indices.push(a, b, d, a, d, c);
-        }
-      }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      return geo;
-    }
-
-    // 5. Assemble 42-Petal Rose
-    const flowerGroup = new THREE.Group();
-    scene.add(flowerGroup);
-
-    const petalsData = [];
-    const rings = [
-      { count: 5,  radius: 0.14, y: 0.18, len: 1.55, wid: 1.25, cup: 0.42, curl: 0.22, openTilt: 0.26, budTilt: 0.06, ruffle: 0.05 },
-      { count: 7,  radius: 0.28, y: 0.10, len: 1.85, wid: 1.65, cup: 0.46, curl: 0.34, openTilt: 0.46, budTilt: 0.12, ruffle: 0.07 },
-      { count: 9,  radius: 0.45, y: 0.00, len: 2.15, wid: 2.05, cup: 0.48, curl: 0.48, openTilt: 0.72, budTilt: 0.18, ruffle: 0.09 },
-      { count: 10, radius: 0.64, y: -0.10, len: 2.40, wid: 2.38, cup: 0.44, curl: 0.62, openTilt: 0.98, budTilt: 0.25, ruffle: 0.11 },
-      { count: 11, radius: 0.80, y: -0.22, len: 2.55, wid: 2.55, cup: 0.38, curl: 0.75, openTilt: 1.22, budTilt: 0.32, ruffle: 0.13 }
-    ];
-
-    let petalIndex = 0;
-    rings.forEach((ring, rIdx) => {
-      const phaseOffset = rIdx * 0.68;
-      for (let i = 0; i < ring.count; i++) {
-        const angle = (i / ring.count) * Math.PI * 2 + phaseOffset + (Math.random() - 0.5) * 0.14;
-        const geo = createPetalGeometry({
-          length: ring.len * (0.94 + Math.random() * 0.12),
-          width: ring.wid * (0.93 + Math.random() * 0.14),
-          cup: ring.cup,
-          curl: ring.curl,
-          ruffleAmp: ring.ruffle,
-          ruffleFreq: 2.0 + (petalIndex % 3) * 0.5,
-          seed: petalIndex * 1.7
-        });
-
-        const mesh = new THREE.Mesh(geo, petalMat);
-        const yawHolder = new THREE.Group();
-        yawHolder.rotation.y = angle;
-
-        const tiltPivot = new THREE.Group();
-        tiltPivot.position.set(0, ring.y, ring.radius);
-        tiltPivot.rotation.x = ring.budTilt;
-        tiltPivot.add(mesh);
-
-        yawHolder.add(tiltPivot);
-        flowerGroup.add(yawHolder);
-
-        petalsData.push({
-          pivot: tiltPivot,
-          budTilt: ring.budTilt,
-          openTilt: ring.openTilt + (Math.random() - 0.5) * 0.08,
-          delay: rIdx * 0.08 + (i / ring.count) * 0.05
-        });
-        petalIndex++;
-      }
-    });
-
-    // 6. Green Calyx
-    for (let i = 0; i < 5; i++) {
-      const sepalGeo = createPetalGeometry({
-        length: 1.15, width: 0.45, cup: 0.14, curl: 0.35, ruffleAmp: 0.02, ruffleFreq: 1.5, seed: i
+      var petalMat = new THREE.MeshStandardMaterial({
+        map: createTypoTexture('petal'),
+        roughness: 0.72,
+        metalness: 0.04,
+        side: THREE.DoubleSide
       });
-      const sepal = new THREE.Mesh(sepalGeo, greenMat);
-      const holder = new THREE.Group();
-      holder.rotation.y = (i / 5) * Math.PI * 2 + 0.3;
-      sepal.position.set(0, -0.32, 0.22);
-      sepal.rotation.x = 1.65;
-      holder.add(sepal);
-      flowerGroup.add(holder);
-    }
 
-    // 7. Curved Green Stem
-    const stemCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, -0.25, 0),
-      new THREE.Vector3(0.10, -1.45, 0.04),
-      new THREE.Vector3(-0.08, -2.75, -0.04),
-      new THREE.Vector3(0.05, -4.15, 0.02)
-    ]);
-    const stemMesh = new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 28, 0.105, 12, false), greenMat);
-    flowerGroup.add(stemMesh);
+      var greenMat = new THREE.MeshStandardMaterial({
+        map: createTypoTexture('green'),
+        roughness: 0.78,
+        metalness: 0.03,
+        side: THREE.DoubleSide
+      });
 
-    // 8. Two Pointed Leaves
-    function createLeafMesh(length, width) {
-      const segU = 16, segV = 10;
-      const pos = [], uvs = [], idx = [];
-      for (let iu = 0; iu <= segU; iu++) {
-        const u = iu / segU;
-        const w = Math.sin(Math.pow(u, 0.72) * Math.PI) * width * 0.5;
-        for (let iv = 0; iv <= segV; iv++) {
-          const v = (iv / segV) * 2 - 1;
-          pos.push(v * w, u * length, Math.sin(u * Math.PI * 0.85) * 0.25 - Math.abs(v) * 0.12 * Math.sin(u * Math.PI));
-          uvs.push((v + 1) * 0.5, u);
+      // 4. Sculpted Curved Rose Petal Geometry
+      function createPetalGeometry(opts) {
+        var segU = 18, segV = 14;
+        var positions = [], uvs = [], indices = [];
+
+        for (var iu = 0; iu <= segU; iu++) {
+          var u = iu / segU;
+          var widthProfile = Math.pow(Math.sin(Math.pow(u, 0.56) * Math.PI * 0.96 + 0.04), 0.72);
+          var halfW = opts.width * 0.5 * widthProfile;
+
+          for (var iv = 0; iv <= segV; iv++) {
+            var v = (iv / segV) * 2 - 1;
+            var ruffle = Math.sin(v * Math.PI * opts.ruffleFreq + opts.seed) * opts.ruffleAmp * u * u;
+            var x = v * halfW;
+            var tipNotch = (1 - Math.abs(v)) * 0.06 * Math.pow(u, 4);
+            var y = u * opts.length - tipNotch + ruffle * 0.45;
+            var cupDepth = (1 - v * v) * opts.cup * Math.sin(u * Math.PI * 0.92);
+            var tipCurl = Math.pow(Math.max(0, u - 0.35) / 0.65, 2.2) * opts.curl;
+            var z = cupDepth - tipCurl + ruffle;
+
+            positions.push(x, y, z);
+            uvs.push((v + 1) * 0.5, u);
+          }
         }
-      }
-      for (let iu = 0; iu < segU; iu++) {
-        for (let iv = 0; iv < segV; iv++) {
-          const a = iu * (segV + 1) + iv;
-          const b = a + 1;
-          const c = a + (segV + 1);
-          const d = c + 1;
-          idx.push(a, b, d, a, d, c);
+
+        for (var iu2 = 0; iu2 < segU; iu2++) {
+          for (var iv2 = 0; iv2 < segV; iv2++) {
+            var a = iu2 * (segV + 1) + iv2;
+            var b = a + 1;
+            var c = a + (segV + 1);
+            var d = c + 1;
+            indices.push(a, b, d, a, d, c);
+          }
         }
+
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
       }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      return new THREE.Mesh(geo, greenMat);
-    }
 
-    const leaf1 = createLeafMesh(1.95, 0.95);
-    leaf1.position.set(0.06, -1.65, 0.04);
-    leaf1.rotation.set(0.35, 0.25, -1.15);
-    flowerGroup.add(leaf1);
+      // 5. Assemble 42-Petal Rose
+      var flowerGroup = new THREE.Group();
+      scene.add(flowerGroup);
 
-    const leaf2 = createLeafMesh(1.70, 0.84);
-    leaf2.position.set(-0.04, -2.35, -0.02);
-    leaf2.rotation.set(-0.25, -0.4, 1.22);
-    flowerGroup.add(leaf2);
-
-    // 9. Animation Loop
-    const countEl = document.getElementBy
+      var petalsData = [];
+      var rings = [
+        { count: 5,  radius: 0.14, y: 0.18, len: 1.55, wid: 1.25, cup: 0.42, curl: 0.22, openTilt: 0.26, budTilt: 0.06, ruffle: 0.05 },
+        { count: 7,  radius: 0.28, y: 0.10, len: 1.85, wid: 1.65, cup: 0.46, curl: 0.34, openTilt: 0.46, budTilt: 0.12, ruffle: 0.07 },
+        { count: 9,  radius: 0.45, y: 0.00, len: 2.15, wid: 2.05, cup: 0.48, curl: 0.48, openTilt: 0.72, budTilt: 0.18, ruffle: 0.09 },
+        { count: 10, radius: 0.64, y: -0.10, len: 2.40, wid: 2.38, cup: 0.44, curl:

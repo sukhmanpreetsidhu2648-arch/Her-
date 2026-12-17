@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>22,000 "I love you" — Three.js</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #050307;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+    canvas { display: block; }
+    #hud {
+      position: fixed;
+      top: 28px;
+      left: 32px;
+      z-index: 10;
+      pointer-events: none;
+      user-select: none;
+    }
+    #count {
+      font-size: 2.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+    }
+    .sub {
+      font-size: 0.9rem;
+      color: rgba(255, 255, 255, 0.65);
+      margin-top: 2px;
+    }
+    #hint {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.8rem;
+      color: rgba(255, 255, 255, 0.35);
+      pointer-events: none;
+      user-select: none;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div id="count">0</div>
+    <div class="sub">times "I love you"</div>
+    <div class="sub" id="langs">0 languages</div>
+  </div>
+  <div id="hint">Drag to rotate · Scroll to zoom</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // 120 ways to say "I love you"
+    const PHRASES = [
+      "I love you", "मैं तुमसे प्यार करता हूँ", "ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ", "আমি তোমায় ভালোবাসি",
+      "હું તને પ્રેમ કરું છું", "मी तुझ्यावर प्रेम करतो", "நான் உன்னை காதலிக்கிறேன்", "నేను నిన్ను ప్రేమిస్తున్నాను",
+      "ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ", "ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു", "ମୁଁ ତୁମକୁ ଭଲ ପାଏ", "মই তোমাক ভাল পাওঁ",
+      "म तिमीलाई माया गर्छु", "මම ඔයාට ආදරෙයි", "अहं त्वां स्निह्यामि", "میں تم سے پیار کرتا ہوں",
+      "Je t'aime", "Ich liebe dich", "Ti amo", "Eu te amo", "Te iubesc", "T'estimo", "Te quiero",
+      "Te amo", "Deo t'amo", "Jau t'am", "Maite zaitut", "Ik hou van jou", "Ek het jou lief",
+      "Ik hâld fan dy", "איך האב דיך ליב", "Jag älskar dig", "Jeg elsker deg", "Jeg elsker dig",
+      "Ég elska þig", "Eg elski teg", "Minä rakastan sinua", "Ma armastan sind", "Szeretlek",
+      "Es tevi mīlu", "Aš tave myliu", "Kocham cię", "Miluji tě", "Ľúbim ťa", "Ljubim te",
+      "Volim te", "Волим те", "Я люблю тебя", "Я тебе кохаю", "Я цябе кахаю", "Të dua",
+      "Σ' αγαπώ", "Ես քեզ սիրում եմ", "მე შენ მიყვარხარ", "Tá grá agam duit", "Tha gaol agam ort",
+      "Rwy'n dy garu di", "Inħobbok", "Seni seviyorum", "Səni sevirəm", "Men seni sevaman",
+      "Мен сені сүйемін", "Мен сени сүйөм", "Men seni söýýärin", "أحبك", "אני אוהב אותך",
+      "دوستت دارم", "Ман туро дӯст медорам", "زه له تا سره مینه لرم", "Ez ji te hez dikim",
+      "我爱你", "我愛你", "愛してる", "사랑해", "Anh yêu em", "ฉันรักคุณ", "ຂ້ອຍຮັກເຈົ້າ",
+      "ខ្ញុំស្រឡាញ់អ្នក", "ချစ်တယ်", "Aku cinta kamu", "Saya cintakan awak", "Aku tresna sampeyan",
+      "Mahal kita", "Gihigugma ko ikaw", "Ay-ayatenka", "Tiako ianao", "Aloha au iā 'oe",
+      "Aroha ana au ki a koe", "Ou te alofa ia te oe", "Nakupenda", "Ndiyathanda", "Ngiyakuthanda",
+      "Ke a go rata", "Ndinokuda", "Mo nifẹ rẹ", "Ina son ka", "A hụrụ m gị n'anya",
+      "Waan ku jeclahay", "እወድሻለሁ", "Mi amas vin", "Mwen renmen ou", "Rohayhu", "Munakuyki",
+      "Обичам те", "Те сакам", "Би чамд хайртай", "ང་ཁྱོད་ལ་དགའ་པོ་ཡོད།", "Eg elskar deg",
+      "Ech hunn dech gär", "Ik hab di lieb", "Mo cheol thú", "Ch'inaj", "T'estime",
+      "Eu te amo muito", "Aš myliu tave", "S'agapo", "Seni sevirem", "Te voglio bene",
+      "Ti voglio bene", "Ich han di gern"
+    ];
+
+    const TOTAL = 22000;
+    const COLS = 8;
+    const ROWS = 16; // 128 cells >= 120 phrases
+
+    // 1. Create Texture Atlas with all 120 phrases
+    function createTextAtlas() {
+      const cellW = 256;
+      const cellH = 48;
+      const canvas = document.createElement('canvas');
+      canvas.width = COLS * cellW;
+      canvas.height = ROWS * cellH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 22px system-ui, -apple-system, "Segoe UI", sans-serif';
+
+      for (let i = 0; i < PHRASES.length; i++) {
+        const col = i % COLS;
+        const row = Math.floor(i / COLS);
+        const x = col * cellW + cellW / 2;
+        const y = row * cellH + cellH / 2;
+        ctx.fillText(PHRASES[i], x, y, cellW - 14);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.generateMipmaps = true;
+      return texture;
+    }
+
+    // 2. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(0, 2.2, 13.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setClearColor(0x050307, 1);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 24;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.6;
+
+    // 3. Build 22,000 Instanced Text Planes
+    const baseGeo = new THREE.PlaneGeometry(0.42, 0.09);
+    const geometry = new THREE.InstancedBufferGeometry();
+    geometry.index = baseGeo.index;
+    geometry.attributes.position = baseGeo.attributes.position;
+    geometry.attributes.uv = baseGeo.attributes.uv;
+
+    const aStartPos = new Float32Array(TOTAL * 3);
+    const aTargetPos = new Float32Array(TOTAL * 3);
+    const aColor = new Float32Array(TOTAL * 3);
+    const aAtlasUV = new Float32Array(TOTAL * 2);
+    const aDelay = new Float32Array(TOTAL);
+    const aScale = new Float32Array(TOTAL);
+
+    const dummy = new THREE.Object3D();
+    const tempColor = new THREE.Color();
+
+    const PETAL_COUNT = 19000;
+    const STEM_COUNT = 1600;
+    const LEAF_COUNT = TOTAL - PETAL_COUNT - STEM_COUNT;
+
+    const instanceMatrices = new Float32Array(TOTAL * 16);
+
+    for (let i = 0; i < TOTAL; i++) {
+      // Scattered start position
+      const sr = 8 + Math.random() * 14;
+      const st = Math.random() * Math.PI * 2;
+      const sp = (Math.random() - 0.5) * Math.PI;
+      aStartPos[i * 3] = Math.cos(st) * Math.cos(sp) * sr;
+      aStartPos[i * 3 + 1] = Math.sin(sp) * sr * 0.7;
+      aStartPos[i * 3 + 2] = Math.sin(st) * Math.cos(sp) * sr;
+
+      let tx = 0, ty = 0, tz = 0;
+      let nx = 0, ny = 1, nz = 0;
+
+      if (i < PETAL_COUNT) {
+        // Layered rose / carnation petals
+        const layer = Math.floor(Math.random() * 8); // 0 = inner, 7 = outer
+        const layerNorm = layer / 7;
+        const petalsInLayer = 5 + layer * 2;
+        const petalIdx = Math.floor(Math.random() * petalsInLayer);
+
+        const u = Math.random(); // 0 = base of petal, 1 = tip of petal
+        const v = (Math.random() - 0.5) * 2; // -1 to 1 across petal width
+
+        const baseAngle = (petalIdx / petalsInLayer) * Math.PI * 2 + layer * 0.65;
+        const spread = 0.25 + layerNorm * 0.95; // outer petals open wider
+        const angle = baseAngle + v * (0.45 / Math.sqrt(layer + 1)) * (0.3 + u * 0.7);
+
+        // Petal curve & ruffled edge
+        const radius = (0.35 + layerNorm * 0.55) + Math.pow(u, 0.85) * (1.2 + layerNorm * 2.4);
+        const cupHeight = Math.sin(u * Math.PI * 0.78) * (2.6 - layerNorm * 0.9) - layerNorm * 0.45;
+        const ruffle = Math.sin(v * Math.PI * 3 + layer) * 0.08 * u;
+
+        tx = Math.cos(angle) * (radius + ruffle);
+        tz = Math.sin(angle) * (radius + ruffle);
+        ty = cupHeight + 0.6;
+
+        // Orient plane roughly tangent to petal surface
+        nx = Math.cos(angle);
+        ny = 0.4 + (1 - layerNorm) * 0.4;
+        nz = Math.sin(angle);
+
+        // Pink / magenta gradient (darker inside, brighter pink at tips)
+        const hue = 0.91 + (Math.random() - 0.5) * 0.03;
+        const sat = 0.55 + u * 0.25;
+        const light = 0.22 + layerNorm * 0.15 + u * 0.28;
+        tempColor.setHSL(hue, sat, light);
+        aScale[i] = 0.75 + Math.random() * 0.55;
+      } else if (i < PETAL_COUNT + STEM_COUNT) {
+        // Green stem
+        const t = Math.random();
+        const angle = Math.random() * Math.PI * 2;
+        const r = 0.16 + (1 - t) * 0.06;
+        const curveX = Math.sin(t * 2.5) * 0.25;
+        tx = Math.cos(angle) * r + curveX;
+        tz = Math.sin(angle) * r;
+        ty = 0.4 - t * 5.2;
+
+        nx = Math.cos(angle);
+        ny = 0;
+        nz = Math.sin(angle);
+
+        tempColor.setHSL(0.36 + (Math.random() - 0.5) * 0.03, 0.5, 0.25 + Math.random() * 0.18);
+        aScale[i] = 0.65 + Math.random() * 0.3;
+      } else {
+        // Two green leaves
+        const side = i % 2 === 0 ? 1 : -1;
+        const u = Math.random(); // along leaf length
+        const v = (Math.random() - 0.5) * 2; // across leaf width
+        const width = Math.sin(u * Math.PI) * 0.85;
+
+        const leafY = side === 1 ? -1.8 : -2.6;
+        tx = side * (0.15 + u * 2.2);
+        ty = leafY + Math.sin(u * Math.PI * 0.6) * 0.7 - u * 0.3 + v * width * 0.15;
+        tz = v * width + side * 0.15;
+
+        nx = 0;
+        ny = 1;
+        nz = 0.3;
+
+        tempColor.setHSL(0.37 + (Math.random() - 0.5) * 0.04, 0.55, 0.24 + u * 0.2);
+        aScale[i] = 0.7 + Math.random() * 0.35;
+      }
+
+      aTargetPos[i * 3] = tx;
+      aTargetPos[i * 3 + 1] = ty;
+      aTargetPos[i * 3 + 2] = tz;
+
+      aColor[i * 3] = tempColor.r;
+      aColor[i * 3 + 1] = tempColor.g;
+      aColor[i * 3 + 2] = tempColor.b;
+
+      // Random phrase from atlas
+      const pIdx = i % PHRASES.length;
+      aAtlasUV[i * 2] = (pIdx % COLS) / COLS;
+      aAtlasUV[i * 2 + 1] = 1.0 - (Math.floor(pIdx / COLS) + 1) / ROWS;
+
+      aDelay[i] = Math.random() * 0.45;
+
+      // Build orientation matrix
+      dummy.position.set(0, 0, 0);
+      dummy.lookAt(nx, ny, nz);
+      dummy.rotateZ((Math.random() - 0.5) * 0.4);
+      dummy.updateMatrix();
+      dummy.matrix.toArray(instanceMatrices, i * 16);
+    }
+
+    geometry.setAttribute('aStartPos', new THREE.InstancedBufferAttribute(aStartPos, 3));
+    geometry.setAttribute('aTargetPos', new THREE.InstancedBufferAttribute(aTargetPos, 3));
+    geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(aColor, 3));
+    geometry.setAttribute('aAtlasUV', new THREE.InstancedBufferAttribute(aAtlasUV, 2));
+    geometry.setAttribute('aDelay', new THREE.InstancedBufferAttribute(aDelay, 1));
+    geometry.setAttribute('aScale', new THREE.InstancedBufferAttribute(aScale, 1));
+
+    // 4. Custom ShaderMaterial for smooth 60fps fly-in & atlas sampling
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uAtlas: { value: createTextAtlas() },
+        uProgress: { value: 0 },
+        uTime: { value: 0 },
+        uCellSize: { value: new THREE.Vector2(1 / COLS, 1 / ROWS) }
+      },
+      vertexShader: `
+        attribute vec3 aStartPos;
+        attribute vec3 aTargetPos;
+        attribute vec3 aColor;
+        attribute vec2 aAtlasUV;
+        attribute float aDelay;
+        attribute float aScale;
+
+        uniform float uProgress;
+        uniform float uTime;
+        uniform vec2 uCellSize;
+
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        float easeOutCubic(float t) {
+          return 1.0 - pow(1.0 - t, 3.0);
+        }
+
+        void main() {
+          float localT = clamp((uProgress - aDelay) / (1.0 - aDelay), 0.0, 1.0);
+          float ease = easeOutCubic(localT);
+
+          // Interpolate position with a subtle swirl
+          vec3 pos = mix(aStartPos, aTargetPos, ease);
+          float swirl = (1.0 - ease) * 2.5;
+          float cs = cos(swirl);
+          float sn = sin(swirl);
+          pos.xz = mat2(cs, -sn, sn, cs) * pos.xz;
+
+          // Gentle breathing sway once assembled
+          pos.x += sin(uTime * 0.8 + pos.y * 0.5) * 0.03 * ease;
+
+          // Apply instance rotation & scale to local quad vertex
+          vec3 transformed = (instanceMatrix * vec4(position * aScale, 1.0)).xyz;
+          vec4 mvPosition = modelViewMatrix * vec4(pos + transformed, 1.0);
+          gl_Position = projectionMatrix * mvPosition;
+
+          vUv = aAtlasUV + uv * uCellSize;
+          vColor = aColor;
+          vAlpha = smoothstep(0.0, 0.15, localT);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D uAtlas;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          vec4 tex = texture2D(uAtlas, vUv);
+          if (tex.a < 0.08) discard;
+          gl_FragColor = vec4(vColor * tex.rgb * 1.35, tex.a * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const mesh = new THREE.InstancedMesh(geometry, material, TOTAL);
+    for (let i = 0; i < TOTAL; i++) {
+      const m = new THREE.Matrix4().fromArray(instanceMatrices, i * 16);
+      mesh.setMatrixAt(i, m);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+
+    // 5. Animation Loop & HUD Counter
+    const countEl = document.getElementById('count');
+    const langsEl = document.getElementById('langs');
+    const clock = new THREE.Clock();
+    const INTRO_DURATION = 4.2; // seconds
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      const progress = Math.min(elapsed / INTRO_DURATION, 1.0);
+
+      material.uniforms.uProgress.value = progress;
+      material.uniforms.uTime.value = elapsed;
+
+      // Update HUD counter
+      const currentCount = Math.floor(Math.pow(progress, 0.85) * TOTAL);
+      const currentLangs = Math.min(120, Math.floor(progress * 140));
+      countEl.textContent = currentCount.toLocaleString();
+      langsEl.textContent = `${currentLangs} languages`;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // 6. Responsive Resize
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
